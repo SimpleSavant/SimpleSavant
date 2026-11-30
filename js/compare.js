@@ -114,7 +114,7 @@ function slotHtml(slot){
       <small>${SS.escape(team||'MLB')} · ${state.role==='pitching'?'Pitcher':'Batter'}</small></div></div>
     <div class="slot-controls"><label>Season <select class="slot-year" data-slot="${slot}">${years.map(y=>`<option value="${y}"${y===year?' selected':''}>${y}</option>`).join('')}</select></label>
       <button type="button" class="slot-change" data-slot="${slot}">Change player</button>
-      <a class="slot-profile" href="${SS.profileUrl(s.id,state.role)}">View profile →</a></div>`;
+      <a class="slot-profile" href="${SS.profileUrl(s.id,state.role,year)}">View profile →</a></div>`;
 }
 function renderSlots(){
   for(const slot of SLOTS){
@@ -150,17 +150,17 @@ function winner(va,vb,shownA,shownB,higherBetter){
 }
 function barRow(slot,name,score,catName){
   const has=score!==null;const v=has?Math.round(score):null;
-  return `<div class="pair-row" title="${SS.escape(name)} · ${SS.escape(catName)}: ${has?`${ordinal(v)} percentile score`:'no ranking this season'}">
+  return `<div class="pair-row" title="${SS.escape(name)} · ${SS.escape(catName)}: ${has?`${v}/100 score`:'no ranking this season'}">
       <span class="pair-name">${SS.escape(name)}</span>
       <div class="pair-track">${has?`<div class="pair-fill fill-${slot}" style="width:${Math.max(0,Math.min(100,v))}%"></div>`:''}</div>
-      <span class="pair-value">${has?ordinal(v):'N/A'}</span></div>`;
+      <span class="pair-value">${has?v+'/100':'N/A'}</span></div>`;
 }
 function diffHtml(sa,sb,names){
   if(sa===null||sb===null)return '<span class="pair-diff muted">Not comparable</span>';
   const d=Math.round(sa)-Math.round(sb);
   if(d===0)return '<span class="pair-diff">Tied</span>';
   const lead=d>0?'a':'b';
-  return `<span class="pair-diff"><span class="swatch swatch-${lead}" aria-hidden="true"></span>${SS.escape(names[lead])} +${Math.abs(d)}</span>`;
+  return `<span class="pair-diff"><span class="swatch swatch-${lead}" aria-hidden="true"></span>${SS.escape(names[lead])} +${Math.abs(d)} points</span>`;
 }
 function metricTable(group,a,b,names,la,lb){
   const unique=[...new Map(group.metrics.map(m=>[m.key,m])).values()];
@@ -172,9 +172,9 @@ function metricTable(group,a,b,names,la,lb){
     const win=winner(ra.value,rb.value,shownA,shownB,Stats.higherIsBetter(glossary,m.key,state.role));
     const name=glossary[m.key]?.name||m.name;
     const cell=(slot,shown,pct)=>`<td${win===slot?' class="win"':''}>${SS.escape(shown)}${win===slot?' <span class="win-mark" aria-hidden="true">✓</span><span class="visually-hidden">(better)</span>':''}<small>${pct===null?'No rank':`${ordinal(Math.round(pct))} percentile`}</small></td>`;
-    return `<tr><th scope="row"><span class="th-explain">${SS.escape(name)}${glossary[m.key]?Stats.explainButton(m.key,name):''}</span><small>${SS.escape(Stats.directionText(glossary,m.key,state.role))}</small></th>${cell('a',shownA,pa)}${cell('b',shownB,pb)}</tr>`;
+    return `<tr><th scope="row"><span class="th-explain">${SS.escape(name)}${glossary[m.key]?Stats.explainButton(m.key,name):''}</span><small>${SS.escape(Stats.directionText(glossary,m.key,state.role))}</small></th>${cell('a',shownA,pa)}${cell('b',shownB,pb)}<td>${SS.escape(Stats.difference(ra.value,rb.value,m.kind)??'N/A')}</td></tr>`;
   }).join('');
-  return `<table class="pair-table"><thead><tr><th scope="col">Stat</th><th scope="col"><span class="swatch swatch-a" aria-hidden="true"></span> ${SS.escape(names.a)} <small>${a.year}</small></th><th scope="col"><span class="swatch swatch-b" aria-hidden="true"></span> ${SS.escape(names.b)} <small>${b.year}</small></th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table class="pair-table"><thead><tr><th scope="col">Stat</th><th scope="col"><span class="swatch swatch-a" aria-hidden="true"></span> ${SS.escape(names.a)} <small>${a.year}</small></th><th scope="col"><span class="swatch swatch-b" aria-hidden="true"></span> ${SS.escape(names.b)} <small>${b.year}</small></th><th scope="col">Difference<br><small>Player 1 − Player 2</small></th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 // Traditional season stats. rate:true rows get a better/worse mark; totals do not,
 // because they mostly reflect playing time.
@@ -211,9 +211,9 @@ function seasonTable(a,b,names){
     const win=r.rate?winner(SS.number(r.get(ba)),SS.number(r.get(bb)),shownA,shownB,Stats.higherIsBetter(glossary,r.key,state.role)):null;
     const cell=(slot,shown)=>`<td${win===slot?' class="win"':''}>${SS.escape(shown)}${win===slot?' <span class="win-mark" aria-hidden="true">✓</span><span class="visually-hidden">(better)</span>':''}</td>`;
     const name=glossary[r.key]?.name||r.label;
-    return `<tr><th scope="row"><span class="th-explain">${SS.escape(r.label)}${glossary[r.key]?Stats.explainButton(r.key,name):''}</span></th>${cell('a',shownA)}${cell('b',shownB)}</tr>`;
+    return `<tr><th scope="row"><span class="th-explain">${SS.escape(r.label)}${glossary[r.key]?Stats.explainButton(r.key,name):''}</span></th>${cell('a',shownA)}${cell('b',shownB)}<td>${SS.escape(['ip','g_gs','wl'].includes(r.key)?'—':Stats.difference(SS.number(r.get(ba)),SS.number(r.get(bb)),['avg','obp','slg','ops','opp_avg'].includes(r.key)?'decimal3':r.rate?'decimal2':'integer')??'N/A')}</td></tr>`;
   }).join('');
-  return `<table class="pair-table season-table"><thead><tr><th scope="col">Stat</th><th scope="col"><span class="swatch swatch-a" aria-hidden="true"></span> ${SS.escape(names.a)} <small>${a.year}</small></th><th scope="col"><span class="swatch swatch-b" aria-hidden="true"></span> ${SS.escape(names.b)} <small>${b.year}</small></th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table class="pair-table season-table"><thead><tr><th scope="col">Stat</th><th scope="col"><span class="swatch swatch-a" aria-hidden="true"></span> ${SS.escape(names.a)} <small>${a.year}</small></th><th scope="col"><span class="swatch swatch-b" aria-hidden="true"></span> ${SS.escape(names.b)} <small>${b.year}</small></th><th scope="col">Difference<br><small>Player 1 − Player 2</small></th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 async function renderResults(){
   const seq=++renderSeq;
@@ -233,9 +233,9 @@ async function renderResults(){
     n++;const d=Math.round(x)-Math.round(y);if(d>0)aw++;else if(d<0)bw++;else ties++;
   });
   const oa=scoreA.overall,ob=scoreB.overall;
-  const overallLine=`<span class="swatch swatch-a" aria-hidden="true"></span> ${SS.escape(names.a)} ${oa===null?'N/A':ordinal(Math.round(oa))} <span class="verdict-vs">vs</span> <span class="swatch swatch-b" aria-hidden="true"></span> ${SS.escape(names.b)} ${ob===null?'N/A':ordinal(Math.round(ob))}`;
+  const overallLine=`<span class="swatch swatch-a" aria-hidden="true"></span> ${SS.escape(names.a)} ${oa===null?'N/A':Math.round(oa)+'/100'} <span class="verdict-vs">vs</span> <span class="swatch swatch-b" aria-hidden="true"></span> ${SS.escape(names.b)} ${ob===null?'N/A':Math.round(ob)+'/100'}`;
   const catLine=n?`${SS.escape(names.a)} has the higher score in ${aw} of ${n} categories and ${SS.escape(names.b)} in ${bw}${ties?`; ${ties} tied`:''}.`:'Neither season has enough ranked stats to compare categories.';
-  const seasonNote=a.year!==b.year?`<p class="verdict-note">Different seasons: each player is ranked against the league in their own season (${a.year} and ${b.year}).</p>`:'';
+  const seasonNote=a.year!==b.year?`<p class="verdict-note">Different seasons: the individual metric ranks use the league reference group from each player’s own season (${a.year} and ${b.year}).</p>`:'';
   const missing=[a,b].filter(p=>(p===a?oa:ob)===null).map(p=>p.data.name);
   const missingNote=missing.length?`<p class="verdict-note">${SS.escape(missing.join(' and '))} ${missing.length>1?'have':'has'} no Baseball Savant rankings for the selected season, usually because of limited playing time. Try another season.</p>`:'';
   const weights=Stats.categories[state.role].map(g=>`${g.name} ${Math.round(g.weight*100)}%`).join(' · ');
@@ -250,17 +250,17 @@ async function renderResults(){
         <p class="category-desc">${SS.escape(g.desc)}</p>
         <div class="pair-bars">${barRow('a',names.a,g.score,g.name)}${barRow('b',names.b,gb.score,g.name)}</div>
         <span class="pair-toggle"><span class="when-closed">Show the stats behind this score ▸</span><span class="when-open">Hide stats ▾</span></span></summary>
-        <div class="pair-details">${metricTable(g,a,b,names,la,lb)}<p class="pct-note">✓ marks the better value. The small number is that stat’s percentile rank within the player’s own season.</p></div></details>`;
+        <div class="pair-details">${metricTable(g,a,b,names,la,lb)}<p class="pct-note">✓ marks the better measured value. The small number is that stat’s percentile rank within the player’s own season. Differences are Player 1 minus Player 2, not a performance rating.</p></div></details>`;
     })
   ].join('');
   resultsEl.innerHTML=`<section class="verdict" tabindex="-1" aria-label="Comparison summary"><div class="verdict-score">${overallLine}</div><p>${catLine}</p>${seasonNote}${missingNote}</section>
-    <section class="compare-section"><h2>Percentile rankings</h2>
+    <section class="compare-section"><h2>Performance scores</h2>
       <div class="cmp-legend" aria-label="Legend">${SLOTS.map(s=>`<span><span class="swatch swatch-${s}" aria-hidden="true"></span>${SS.escape(state[s].data.name)} · ${state[s].year}</span>`).join('')}</div>
-      <p class="pct-note scale-note">Bar length is a 0–100 percentile score: 100 means better than every other ranked ${roleWord(false)} that season. Select a category to see its stats. <button type="button" class="explain-btn" data-explain="percentile" aria-label="What is a percentile?" aria-expanded="false" aria-haspopup="dialog">i</button></p>
+      <p class="pct-note scale-note">Bars show category and overall scores on a 0–100 scale, calculated from available stat percentiles; they are not league-wide percentile ranks. Individual metric percentiles are shown in the expanded category. Select a category to see its stats. <button type="button" class="explain-btn" data-explain="percentile" aria-label="What is a percentile?" aria-expanded="false" aria-haspopup="dialog">i</button></p>
       <div class="pair-cards">${cards}</div></section>
     <section class="compare-section"><h2>Season statistics</h2>
       <div class="pair-details flush">${seasonTable(a,b,names)}</div>
-      <p class="pct-note">✓ marks the better rate stat. Totals such as home runs${state.role==='pitching'?', strikeouts':''} and ${state.role==='pitching'?'wins':'RBI'} grow with playing time, so check ${state.role==='pitching'?'innings pitched':'games and plate appearances'} before comparing them.</p></section>
+      <p class="pct-note">Differences are Player 1 minus Player 2. ✓ marks the better rate stat. Totals such as home runs${state.role==='pitching'?', strikeouts':''} and ${state.role==='pitching'?'wins':'RBI'} grow with playing time, so check ${state.role==='pitching'?'innings pitched':'games and plate appearances'} before comparing them.</p></section>
     <p class="data-source compare-source">Season totals: MLB Stats API · Percentile rankings and advanced metrics: Baseball Savant · ERA and WHIP percentiles: calculated against pitchers with at least 30 innings that season.</p>`;
 }
 

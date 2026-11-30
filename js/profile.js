@@ -1,7 +1,8 @@
 'use strict';
 // Both batting.html and pitching.html use templates/profile-base.html.
 const mode=location.pathname.toLowerCase().endsWith('pitching.html')?'pitching':'batting';
-const id=new URLSearchParams(location.search).get('id');
+const query=new URLSearchParams(location.search);
+const id=query.get('id');
 const root=document.getElementById('profile-root');
 
 // Category definitions, scoring and number formatting live in js/stats.js so the
@@ -20,12 +21,12 @@ function barColor(value){return Stats.barColor(value);}
 function metricBlock(title,score,rows,overall,weight,desc){
   const scoreDescription=score===null?'No ranking available':`${Math.round(score)} out of 100`;
   const label=SS.escape(title);
-  const heading=`<div class="category-heading"><span>${label}${score!==null?` <span class="category-score">${Stats.ordinal(Math.round(score))}</span>`:''}</span>${!overall?`<span class="category-weight">${Math.round(weight*100)}% of overall</span>`:''}</div>`;
+  const heading=`<div class="category-heading"><span>${label}${score!==null?` <span class="category-score">${Math.round(score)}/100</span>`:''}</span>${!overall?`<span class="category-weight">${Math.round(weight*100)}% of overall</span>`:''}</div>`;
   if(!overall){
     const names=[...new Map(rows.map(m=>[m.key,m])).values()].map(m=>SS.escape(glossary[m.key]?.name||m.name)).join(' · ');
     return `<a class="category-card category-link" href="#cat=${encodeURIComponent(title)}" aria-label="${label}: ${scoreDescription}; open details">${heading}
       ${desc?`<p class="category-desc">${SS.escape(desc)}</p>`:''}
-      <div class="percentile-track" role="img" aria-label="${label} percentile bar">${score!==null?`<div class="percentile-fill" style="width:${Math.max(0,Math.min(100,score))}%;background:${barColor(score)}"></div>`:''}</div>
+      <div class="percentile-track" role="img" aria-label="${label} score out of 100">${score!==null?`<div class="percentile-fill" style="width:${Math.max(0,Math.min(100,score))}%;background:${barColor(score)}"></div>`:''}</div>
       ${score===null?'<div class="bar-missing">Not enough data</div>':''}
       <div class="category-stats">Includes: ${names} <span class="open-hint">Open →</span></div></a>`;
   }
@@ -64,17 +65,16 @@ function renderCategories(year){
   document.getElementById('metric-groups').innerHTML=
     metricBlock(label,overallScore,groups,true,1)+
     groups.map(g=>metricBlock(g.name,g.score,g.rows,false,g.weight,g.desc)).join('');
-  document.getElementById('ranking-title').textContent=`${year} MLB Percentile Rankings`;
+  document.getElementById('ranking-title').textContent=`${year} Performance Scores`;
   document.getElementById('ranking-subtitle').textContent=mode==='pitching'?'Pitching simplified':'Batting simplified';
   const formula=groups.map(g=>`${g.name} ${Math.round(g.weight*100)}%`).join(' · ');
   document.getElementById('overall-formula').textContent=`Overall weights: ${formula}. Missing categories are excluded and available weights are rebalanced.`;
-  // The supplied ZIP predates the user's successful data-enrichment run.
-  // Help distinguish an unenriched copy from a truly missing measurement.
-  const hasSomeRaw=Object.values(player.seasons).some(s=>Boolean(s[mode+'_raw']&&Object.keys(s[mode+'_raw']).length));
+  // Report unavailable measured data for the selected season.
+  const hasSomeRaw=Boolean(Object.keys(player.seasons[year]?.[mode+'_raw']||{}).length);
   const notice=document.getElementById('data-warning');
   if(notice){
     notice.hidden=hasSomeRaw;
-    if(!hasSomeRaw)notice.textContent='This copy of the player data does not yet include actual advanced-stat values. In your existing enriched data folder they should appear here. Otherwise, run enrich_raw_stats.py before opening this page.';
+    if(!hasSomeRaw)notice.textContent='Measured Baseball Savant statistics are unavailable for this player and season in the current dataset. Available season totals and percentile ranks are still shown.';
   }
 }
 function renderSummary(year){
@@ -100,7 +100,25 @@ async function loadLeague(year){
   try{leagueByYear[year]=await SS.json(`data/league-percentiles-${year}.json`);}
   catch(e){leagueByYear[year]={};}
 }
+// Recent profiles are session-only; favorites remain in the existing localStorage list.
+function recentPlayers(){try{return JSON.parse(sessionStorage.getItem('simplesavant-recent')||'[]').filter(x=>x&&x.id&&x.name);}catch(e){return [];}}
+function rememberProfile(){try{sessionStorage.setItem('simplesavant-recent',JSON.stringify([{id:player.id,name:player.name,role:mode,year:selectedYear},...recentPlayers().filter(x=>String(x.id)!==String(player.id)||x.role!==mode)].slice(0,5)));}catch(e){}}
+function renderQuickPlayers(){
+  const el=document.getElementById('profile-quick');
+  const favorites=SS.favorites.all().filter(x=>String(x.id)!==String(player.id));
+  const recent=recentPlayers().filter(x=>String(x.id)!==String(player.id)&&!favorites.some(f=>String(f.id)===String(x.id)));
+  const links=(items,useRecentYear)=>items.map(x=>`<a class="quick-player" href="${SS.profileUrl(x.id,x.role,useRecentYear?x.year:selectedYear)}">${SS.escape(x.name)}</a>`).join('');
+  el.innerHTML=`<div class="quick-heading">Favorites <a href="index.html">Search players →</a></div><div class="quick-links">${links(favorites,false)||(SS.favorites.has(player.id)?'<span class="quick-empty">No other favorites yet.</span>':'<span class="quick-empty">Star a player to return here quickly.</span>')}</div>${recent.length?`<div class="quick-heading">Recently viewed</div><div class="quick-links">${links(recent,true)}</div>`:''}`;
+}
+function bindMetricFinder(){
+  const select=document.getElementById('metric-find');
+  const metrics=[...new Map(categorySets[mode].flatMap(g=>g.metrics.map(m=>[m.key,{m,g}]))).values()].sort((a,b)=>(glossary[a.m.key]?.name||a.m.name).localeCompare(glossary[b.m.key]?.name||b.m.name));
+  select.innerHTML+=[...metrics].map(({m,g})=>`<option value="${SS.escape(m.key)}">${SS.escape(glossary[m.key]?.name||m.name)} · ${SS.escape(g.name)}</option>`).join('');
+  select.addEventListener('change',()=>{const found=metrics.find(x=>x.m.key===select.value);if(found){location.hash=`cat=${encodeURIComponent(found.g.name)}&metric=${encodeURIComponent(found.m.key)}`;select.value='';}});
+}
 function render(){
+  const url=new URL(location.href);url.searchParams.set('year',selectedYear);history.replaceState(null,'',url);
+  rememberProfile();renderQuickPlayers();
   const season=player.seasons[selectedYear]||{};
   const team=season[mode==='pitching'?'pitching_team':'hitting_team']||'MLB';
   document.getElementById('player-name').textContent=player.name;
@@ -108,15 +126,15 @@ function render(){
   const photo = document.getElementById('player-photo');
 
   photo.src = `https://img.mlbstatic.com/mlb-photos/image/upload/w_640,q_auto:best/v1/people/${id}/headshot/67/current`;
-  
+
   photo.onerror = () => {
     photo.style.display = 'none';
   };
-  
+
   photo.onload = () => {
     photo.style.display = 'block';
   };
-  
+
   document.title=`${player.name} · ${mode==='pitching'?'Pitching':'Batting'} | SimpleSavant`;
   const img=document.getElementById('profile-team-logo');
   const logo=SS.logo(team,'big');
@@ -137,19 +155,20 @@ async function init(){
   if(!id){root.innerHTML='<p class="error-state">No player selected. <a href="index.html">Search players</a></p>';return;}
   try{
     const [tpl,data]=await Promise.all([
-      fetch('templates/profile-base.html?v=6').then(r=>{if(!r.ok)throw Error('Missing template');return r.text()}),
+      fetch('templates/profile-base.html?v=7').then(r=>{if(!r.ok)throw Error('Missing template');return r.text()}),
       SS.player(id), SS.loadTeamLogos(), SS.json('data/glossary.json').then(g=>{glossary=g;})
     ]);
     player=data;root.innerHTML=tpl;
     window.addEventListener('hashchange',render);
     Stats.initExplain({glossary:()=>glossary,mode:()=>mode});
-    SS.bindStars();
+    SS.bindStars((id,on)=>{renderQuickPlayers();document.getElementById('favorite-feedback').textContent=on?'Player saved to favorites.':'Player is not in favorites.';});
+    bindMetricFinder();
     bindSectionTabs();
     // Favorites can change on another page; refresh when returning via Back.
-    window.addEventListener('pageshow',e=>{if(e.persisted&&player)SS.syncStars(player.id);});
+    window.addEventListener('pageshow',e=>{if(e.persisted&&player){SS.syncStars(player.id);renderQuickPlayers();}});
     const years=Object.keys(player.seasons).filter(y=>player.seasons[y][mode]).sort((a,b)=>b-a);
     if(!years.length){root.innerHTML=`<div class="error-state">No ${mode} statistics available for ${SS.escape(player.name)}. <a href="index.html">Back to search</a></div>`;return;}
-    selectedYear=years.includes('2025')?'2025':years[0];
+    selectedYear=years.includes(query.get('year'))?query.get('year'):(years.includes('2025')?'2025':years[0]);
     const select=document.getElementById('season-select');
     select.innerHTML=years.map(y=>`<option value="${y}">${y}</option>`).join('');
     select.addEventListener('change',async e=>{selectedYear=e.target.value;await loadLeague(selectedYear);render();});
@@ -170,8 +189,13 @@ function statCard(m,year,cat){
   const pct=v.pct;const hb=higherIsBetter(m.key);
   const bar=pct===null?'<div class="bar-missing">No league rank for this season</div>':
     `<div class="mini-scale"><span>Bad</span><div class="mini-track"><div class="mini-fill" style="width:${pct}%;background:${barColor(pct)}"></div></div><span>Good</span></div><div class="pct-note">${Stats.ordinal(Math.round(pct))} percentile · ${hb?'higher':'lower'} is better</div>`;
-  return `<div class="stat-card"><div class="stat-card-head"><strong>${SS.escape(name)}</strong><b>${SS.escape(fmt(m.key,v.value,m.kind))}</b></div>${bar}
-    <a class="info-button" href="#stat=${m.key}&cat=${encodeURIComponent(cat)}">What is this? <span class="i-badge">i</span></a></div>`;
+  const prev=prevYear(year),old=prev?valueFor(m.key,prev):null;
+  const history=old?`<p class="inline-stat-meta">${prev}: ${SS.escape(fmt(m.key,old.value,m.kind))} · ${SS.escape(old.source)}</p>`:'';
+  const active=new URLSearchParams(location.hash.slice(1)).get('metric')===m.key;
+  return `<div class="stat-card" id="metric-${SS.escape(m.key)}"><div class="stat-card-head"><strong>${SS.escape(name)}</strong><b>${SS.escape(fmt(m.key,v.value,m.kind))}</b></div>${bar}
+    <p class="inline-stat-meta">${year} · ${SS.escape(v.source)}</p>
+    <details class="inline-definition"${active?' open':''}><summary class="info-button">What is this? <span class="i-badge" aria-hidden="true">i</span></summary><p>${SS.escape(g.definition||'Definition unavailable.')}</p><p class="inline-stat-meta">${SS.escape(Stats.directionText(glossary,m.key,mode))} · Unit: ${SS.escape(g.unit||'ratio')}</p>${history}</details>
+    <a class="inline-compare" href="#stat=${m.key}&cat=${encodeURIComponent(cat)}">Details &amp; compare seasons →</a></div>`;
 }
 function renderCategory(catName){
   const group=categorySets[mode].find(g=>g.name===catName);
@@ -182,10 +206,12 @@ function renderCategory(catName){
   const score=average(unique.map(m=>getPercentile(m,season,selectedYear)).filter(v=>v!==null));
   document.getElementById('ranking-title').textContent=`${mode==='pitching'?'Pitching':'Batting'} simplified › ${group.name}`;
   document.getElementById('ranking-subtitle').textContent=`${group.name} rating: ${ratingLabel(score)}`;
-  col.innerHTML=`${group.desc?`<p class="category-desc category-desc-lead">${SS.escape(group.desc)}</p>`:''}<div class="rating-row"><div class="percentile-track"><div class="percentile-fill" style="width:${score??0}%;background:${barColor(score)}"></div></div><div class="pct-note">${score===null?'No ranking available':`Average of ${unique.length} stat percentiles · ${Stats.ordinal(Math.round(score))}`}</div></div>
+  col.innerHTML=`${group.desc?`<p class="category-desc category-desc-lead">${SS.escape(group.desc)}</p>`:''}<div class="rating-row"><div class="percentile-track"><div class="percentile-fill" style="width:${score??0}%;background:${barColor(score)}"></div></div><div class="pct-note">${score===null?'No ranking available':`Average of ${unique.filter(m=>getPercentile(m,season,selectedYear)!==null).length} available stat percentiles · ${Math.round(score)}/100`}</div></div>
     <h4 class="included">Included statistics · ${selectedYear}</h4>
     <div class="stat-cards">${unique.map(m=>statCard(m,selectedYear,group.name)).join('')}</div>
     <a class="back-nav" href="#">← Back to ${mode} summary</a>`;
+  const target=new URLSearchParams(location.hash.slice(1)).get('metric');
+  if(target)document.getElementById(`metric-${target}`)?.scrollIntoView({block:'nearest'});
   document.getElementById('overall-formula').textContent='';
 }
 function prevYear(year){const ys=Object.keys(player.seasons).filter(y=>player.seasons[y][mode]&&Number(y)<Number(year)).sort();return ys.at(-1)||null;}
@@ -197,7 +223,7 @@ function renderStat(key,cat){
   document.getElementById('ranking-title').textContent=g.name;
   document.getElementById('ranking-subtitle').textContent='Definition';
   const related=(g.related||[]).filter(k=>findMetric(k)).map(k=>`<a href="#stat=${k}&cat=${encodeURIComponent(cat||f.g.name)}">${SS.escape(glossary[k].name)} <span class="i-badge">i</span></a>`).join('');
-  col.innerHTML=`<div class="definition-box">${SS.escape(g.definition)}<div class="def-meta">Unit: ${g.unit.trim()||'ratio'} · ${hb?'Higher':'Lower'} is better for ${mode==='pitching'?'pitchers':'hitters'} · Source: Baseball Savant / MLB Stats API</div></div>
+  col.innerHTML=`<div class="definition-box">${SS.escape(g.definition)}<div class="def-meta">Unit: ${g.unit.trim()||'ratio'} · ${hb?'Higher':'Lower'} is better for ${mode==='pitching'?'pitchers':'hitters'} · Source: ${SS.escape(cur.source)}</div></div>
     <h4 class="included">${SS.escape(player.name)}</h4>
     <div class="season-values"><div><span>${selectedYear} ${SS.escape(g.name)}</span><b>${fmt(key,cur.value,cur.kind)}</b></div>
     ${prev?`<div><span>${prev} ${SS.escape(g.name)}</span><b>${fmt(key,old.value,old.kind)}</b></div>`:''}</div>
@@ -229,7 +255,8 @@ function renderCompare(key,a,b){
   if(a===b)a=otherYear(b,true); // Never compare a season against itself.
 
   const va=valueFor(key,a),vb=valueFor(key,b);const hb=higherIsBetter(key);
-  const [lo,hi]=g.scale;
+  const [minScale,maxScale]=g.scale;
+  const lo=Math.min(minScale,va.value,vb.value),hi=Math.max(maxScale,va.value,vb.value);
   const w=v=>Math.max(0,Math.min(100,100*(hb?(v-lo)/(hi-lo):(hi-v)/(hi-lo))));
   const d=vb.value-va.value,abs=Math.abs(d),kind=f.m.kind;
   const precision=kind==='decimal3'?3:(kind==='pct1'||kind==='mph1'||kind==='ft1'?1:2);

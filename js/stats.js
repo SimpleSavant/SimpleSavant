@@ -93,6 +93,15 @@ Stats.display=(value,kind)=>{
   return String(value);
 };
 
+// Difference in measured values, not a percentile difference.
+Stats.difference=(a,b,kind)=>{
+  if(a===null||b===null)return null;
+  const precision={decimal3:3,decimal2:2,pct1:1,mph1:1,ft1:1,integer:0}[kind]??2;
+  const d=Number((a-b).toFixed(precision));
+  const unit={pct1:' percentage points',mph1:' mph',ft1:' ft'}[kind]||'';
+  return `${d>0?'+':d<0?'−':''}${Math.abs(d).toFixed(precision)}${unit}`;
+};
+
 Stats.barColor=value=>{
   if(value===null)return '#d4d8dd';
   if(value>=80)return '#e9282d';
@@ -139,6 +148,7 @@ Stats.higherIsBetter=(glossary,key,mode)=>{
 // looking at one kind of player; omit it on the glossary page.
 Stats.directionText=(glossary,key,mode)=>{
   const g=glossary[key];if(!g)return '';
+  if(key==='percentile')return 'Higher rank indicates stronger relative performance for that metric';
   if(g.higherIsBetter===null||g.higherIsBetter===undefined)return g.note||'No better or worse direction on its own';
   const who=r=>r==='pitching'?'pitchers':'hitters';
   if(mode)return `${Stats.higherIsBetter(glossary,key,mode)?'Higher':'Lower'} is better for ${who(mode)}`;

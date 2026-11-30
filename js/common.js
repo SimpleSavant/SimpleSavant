@@ -21,7 +21,7 @@ const SS = {
     return outs>0&&outs/3>ab/2?'pitching':'batting';
   },
   summaryYears: (player,selected) => Object.keys(player.seasons||{}).filter(y=>Number(y)<=Number(selected)).sort((a,b)=>b-a).slice(0,2).reverse(),
-  profileUrl: (id,role) => `${role==='pitching'?'pitching':'batting'}.html?id=${encodeURIComponent(id)}`
+  profileUrl: (id,role,year) => `${role==='pitching'?'pitching':'batting'}.html?id=${encodeURIComponent(id)}${year?'&year='+encodeURIComponent(year):''}`
 };
 
 // ---------- Favorite (starred) players ----------
@@ -53,7 +53,7 @@ SS.starLabel = on => on ? 'In your favorites' : 'Add to favorites';
 SS.starButton = (player, labelled = false) => {
   const on = SS.favorites.has(player.id);
   const data = `data-fav-id="${SS.escape(player.id)}" data-fav-name="${SS.escape(player.name)}" data-fav-role="${SS.escape(player.role)}"`;
-  if (labelled) return `<button type="button" class="star-toggle labelled${on ? ' on' : ''}" ${data}><span class="star-icon" aria-hidden="true">${on ? '★' : '☆'}</span> <span class="star-label">${SS.starLabel(on)}</span></button>`;
+  if (labelled) return `<button type="button" class="star-toggle labelled${on ? ' on' : ''}" ${data} aria-pressed="${on}"><span class="star-icon" aria-hidden="true">${on ? '★' : '☆'}</span> <span class="star-label">${SS.starLabel(on)}</span></button>`;
   return `<button type="button" class="star-toggle${on ? ' on' : ''}" ${data} aria-pressed="${on}" aria-label="Favorite ${SS.escape(player.name)}" title="${SS.starLabel(on)}"><span class="star-icon" aria-hidden="true">${on ? '★' : '☆'}</span></button>`;
 };
 // Sync every star button for one player (there can be several on a page).
@@ -64,7 +64,7 @@ SS.syncStars = (id) => {
     btn.classList.toggle('on', on);
     btn.querySelector('.star-icon').textContent = on ? '★' : '☆';
     if (btn.classList.contains('labelled')) btn.querySelector('.star-label').textContent = SS.starLabel(on);
-    else { btn.setAttribute('aria-pressed', String(on)); btn.title = SS.starLabel(on); }
+    btn.setAttribute('aria-pressed', String(on)); btn.title = SS.starLabel(on);
   });
 };
 // One delegated handler per page; onChange runs after every toggle.

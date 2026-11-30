@@ -12,6 +12,8 @@
         <a id="compare-player" class="compare-player-btn" href="compare.html"><span aria-hidden="true">⇄</span> Compare with another player</a>
       </div>
     </div>
+    <div class="profile-quick" id="profile-quick" aria-label="Quick player access"></div>
+    <p id="favorite-feedback" class="visually-hidden" role="status"></p>
     <div class="identity-details"><p id="bats-throws">MLB player profile</p></div>
     <section class="summary-section">
       <div class="section-heading"><h2>Season statistics</h2><label for="season-select">Season</label><select id="season-select" aria-label="Select season"></select></div>
@@ -22,17 +24,18 @@
     <nav class="profile-tabs" aria-label="Jump to a section of this profile">
       <button type="button" class="profile-tab current-tab" data-section="player-overview" aria-current="true">Player Overview</button>
       <button type="button" class="profile-tab" data-section="season-statistics">Season Statistics</button>
-      <button type="button" class="profile-tab" data-section="percentile-rankings">Percentile Rankings</button>
+      <button type="button" class="profile-tab" data-section="percentile-rankings">Performance Scores</button>
     </nav>
     <p class="data-source">Season totals: MLB Stats API · Category bars: Baseball Savant / calculated percentiles · Actual advanced metrics: Baseball Savant when available</p>
   </section>
   <section class="rankings-column" id="categories">
-    <header class="rankings-header"><h2 id="ranking-title">MLB Percentile Rankings</h2><div class="scale"><div class="scale-title">PERCENTILE <button type="button" class="explain-btn" data-explain="percentile" aria-label="What is a percentile?" aria-expanded="false" aria-haspopup="dialog">i</button></div><div class="scale-ends"><span>LOW</span><span>HIGH</span></div></div></header>
+    <header class="rankings-header"><h2 id="ranking-title">Performance scores</h2><div class="scale"><div class="scale-title">SCORE / 100 <button type="button" class="explain-btn" data-explain="percentile" aria-label="What is a percentile?" aria-expanded="false" aria-haspopup="dialog">i</button></div><div class="scale-ends"><span>LOW</span><span>HIGH</span></div></div></header>
     <h3 id="ranking-subtitle">Simplified rankings</h3>
     <p id="data-warning" class="data-warning" role="status" hidden></p>
+    <div class="metric-finder"><label for="metric-find">Find an advanced statistic</label><select id="metric-find"><option value="">Choose a statistic…</option></select></div>
     <div class="metric-groups" id="metric-groups"></div>
     <p class="ranking-caption">Select a category to open its stat cards, definitions and season comparisons. Select Overall for how it is weighted.</p>
     <p class="overall-formula" id="overall-formula"></p>
-    <p class="ranking-note">Bars use percentile-based category scores. Expanded statistics show actual measured values, not percentile ranks. Missing data displays N/A and is excluded from scores.</p>
+    <p class="ranking-note">Category and overall scores are averages of available percentile ranks, not league-wide percentile ranks themselves. Individual cards show measured values and separate metric percentiles. Missing data displays N/A; missing ranks are excluded from scores.</p>
   </section>
 </div>

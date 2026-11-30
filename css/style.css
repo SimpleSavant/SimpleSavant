@@ -250,3 +250,19 @@ summary.pair-summary:focus-visible{outline:2px solid var(--blue);outline-offset:
 .identity-box.section-flash{animation-name:section-flash-box}
 @keyframes section-flash-box{0%{box-shadow:0 0 0 3px var(--blue)}100%{box-shadow:0 0 0 3px rgba(119,183,248,0)}}
 @media (prefers-reduced-motion: reduce){.section-flash,.identity-box.section-flash{animation-duration:.01s}}
+
+/* Functional-study revisions: in-place definitions, quick access, and metric finder. */
+.profile-quick{border-top:1px solid #dfe3e6;padding:10px 0;margin:6px 0;text-align:left}
+.quick-heading{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;margin:5px 0;color:#30363c}
+.quick-heading a,.inline-compare{color:#234f89;font-size:12px;font-weight:700}
+.quick-links{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0 9px}
+.quick-player{display:inline-block;border:1px solid #c8d6e7;background:#f4f8fd;border-radius:4px;padding:5px 8px;color:#234f89;text-decoration:none;font-size:13px}
+.quick-player:hover,.quick-player:focus-visible{text-decoration:underline;background:#e8f1fd}
+.quick-empty,.inline-stat-meta{font-size:12px;color:#626872;line-height:1.45}
+.metric-finder{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 14px;font-size:13px}
+.metric-finder label{font-weight:700}.metric-finder select{max-width:100%;min-width:0;padding:6px;border:1px solid #b9c1c8;border-radius:4px;background:#fff;color:#30363c}
+.inline-definition{margin:8px 0}.inline-definition summary{cursor:pointer;list-style:none;width:fit-content}.inline-definition summary::-webkit-details-marker{display:none}
+.inline-definition[open]{padding:8px;border:1px solid #dce4ed;background:#f5f8fc;border-radius:4px}.inline-definition p{font-size:13px;line-height:1.5;margin:8px 0}.inline-definition p.inline-stat-meta{font-size:12px}
+.inline-compare{display:inline-block;margin:3px 0}.pair-value{white-space:nowrap}.pair-row{grid-template-columns:minmax(64px,130px) minmax(0,1fr) 62px}
+.pair-table td:last-child{font-size:12px;white-space:normal;min-width:80px}
+@media(max-width:700px){.pair-row{grid-template-columns:70px minmax(0,1fr) 58px}.pair-table thead th{white-space:normal}.pair-table td:last-child{min-width:65px}}
