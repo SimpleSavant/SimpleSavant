@@ -32,7 +32,13 @@
     <header class="rankings-header"><h2 id="ranking-title">Performance scores</h2><div class="scale"><div class="scale-title">SCORE / 100 <button type="button" class="explain-btn" data-explain="percentile" aria-label="What is a percentile?" aria-expanded="false" aria-haspopup="dialog">i</button></div><div class="scale-ends"><span>LOW</span><span>HIGH</span></div></div></header>
     <h3 id="ranking-subtitle">Simplified rankings</h3>
     <p id="data-warning" class="data-warning" role="status" hidden></p>
-    <div class="metric-finder"><label for="metric-find">Find an advanced statistic</label><select id="metric-find"><option value="">Choose a statistic…</option></select></div>
+    <div class="metric-tools">
+      <div class="metric-finder"><label for="metric-find">Find an advanced statistic</label><select id="metric-find"><option value="">Choose a statistic…</option></select></div>
+      <div class="category-browser" id="category-browser">
+        <button type="button" class="category-browser-toggle" id="category-browser-toggle" aria-expanded="false" aria-controls="category-browser-panel">Stat categories <span aria-hidden="true">▾</span></button>
+        <nav class="category-browser-panel" id="category-browser-panel" aria-label="Stat categories" hidden></nav>
+      </div>
+    </div>
     <div class="metric-groups" id="metric-groups"></div>
     <p class="ranking-caption">Select a category to open its stat cards, definitions and season comparisons. Select Overall for how it is weighted.</p>
     <p class="overall-formula" id="overall-formula"></p>

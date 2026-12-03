@@ -266,3 +266,17 @@ summary.pair-summary:focus-visible{outline:2px solid var(--blue);outline-offset:
 .inline-compare{display:inline-block;margin:3px 0}.pair-value{white-space:nowrap}.pair-row{grid-template-columns:minmax(64px,130px) minmax(0,1fr) 62px}
 .pair-table td:last-child{font-size:12px;white-space:normal;min-width:80px}
 @media(max-width:700px){.pair-row{grid-template-columns:70px minmax(0,1fr) 58px}.pair-table thead th{white-space:normal}.pair-table td:last-child{min-width:65px}}
+
+/* Hover and keyboard-accessible category navigation on player profiles. */
+.metric-tools{display:grid;justify-items:start;gap:2px;margin:10px 0 14px}
+.metric-tools .metric-finder{margin:0;min-width:0}
+.category-browser{position:relative;max-width:100%;padding:4px 0}
+.category-browser-toggle{padding:6px 9px;border:1px solid #c7d6e8;border-radius:4px;background:#f3f8fe;color:#234f89;font-size:13px;font-weight:700;cursor:pointer}
+.category-browser-toggle:hover,.category-browser-toggle[aria-expanded="true"]{background:#e3eefb}
+.category-browser-panel{position:absolute;z-index:15;top:100%;left:0;width:320px;max-width:calc(100vw - 48px);border:1px solid #c7d6e8;border-radius:6px;background:#fff;box-shadow:0 4px 14px #14141426;padding:4px}
+.category-browser-panel[hidden]{display:none}
+.category-browser-link{display:block;padding:10px;text-decoration:none;color:#234f89;border-radius:4px;font-size:14px;line-height:1.4}
+.category-browser-link+ .category-browser-link{border-top:1px solid #e4e8ec}
+.category-browser-link span{display:block;color:#59636d;font-size:12px;margin-top:4px}
+.category-browser-link:hover,.category-browser-link:focus-visible{background:#eaf3fd}
+.category-browser-toggle:focus-visible,.category-browser-link:focus-visible{outline:2px solid #234f89;outline-offset:2px}

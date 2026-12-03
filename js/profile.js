@@ -116,6 +116,49 @@ function bindMetricFinder(){
   select.innerHTML+=[...metrics].map(({m,g})=>`<option value="${SS.escape(m.key)}">${SS.escape(glossary[m.key]?.name||m.name)} · ${SS.escape(g.name)}</option>`).join('');
   select.addEventListener('change',()=>{const found=metrics.find(x=>x.m.key===select.value);if(found){location.hash=`cat=${encodeURIComponent(found.g.name)}&metric=${encodeURIComponent(found.m.key)}`;select.value='';}});
 }
+// Preview category contents without leaving the current stat or season.
+function bindCategoryBrowser(){
+  const browser=document.getElementById('category-browser');
+  const toggle=document.getElementById('category-browser-toggle');
+  const panel=document.getElementById('category-browser-panel');
+  panel.innerHTML=categorySets[mode].map(g=>{
+    const names=[...new Map(g.metrics.map(m=>[m.key,m])).values()]
+      .map(m=>SS.escape(glossary[m.key]?.name||m.name)).join(' · ');
+    return `<a class="category-browser-link" href="#cat=${encodeURIComponent(g.name)}"><strong>${SS.escape(g.name)}</strong><span>${names}</span></a>`;
+  }).join('');
+  let pinned=false;
+  function show(){
+    panel.hidden=false;
+    toggle.setAttribute('aria-expanded','true');
+  }
+  function close(){
+    pinned=false;
+    panel.hidden=true;
+    toggle.setAttribute('aria-expanded','false');
+  }
+  browser.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')show();});
+  browser.addEventListener('pointerleave',e=>{
+    if(e.pointerType==='mouse'&&!pinned&&!panel.contains(document.activeElement))close();
+  });
+  // A click pins the hover preview; another click closes it. Touch and
+  // keyboard users can open the same navigation without a mouse.
+  toggle.addEventListener('click',()=>{if(pinned)close();else{pinned=true;show();}});
+  browser.addEventListener('focusout',e=>{if(!browser.contains(e.relatedTarget))close();});
+  document.addEventListener('pointerdown',e=>{if(!browser.contains(e.target))close();});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!panel.hidden){
+      if(panel.contains(document.activeElement))toggle.focus();
+      close();
+    }
+  });
+  panel.addEventListener('click',e=>{
+    if(!e.target.closest('a')||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    const heading=document.getElementById('ranking-title');
+    heading.setAttribute('tabindex','-1');
+    heading.focus({preventScroll:true});
+    close();
+  });
+}
 function render(){
   const url=new URL(location.href);url.searchParams.set('year',selectedYear);history.replaceState(null,'',url);
   rememberProfile();renderQuickPlayers();
@@ -155,7 +198,7 @@ async function init(){
   if(!id){root.innerHTML='<p class="error-state">No player selected. <a href="index.html">Search players</a></p>';return;}
   try{
     const [tpl,data]=await Promise.all([
-      fetch('templates/profile-base.html?v=7').then(r=>{if(!r.ok)throw Error('Missing template');return r.text()}),
+      fetch('templates/profile-base.html?v=8').then(r=>{if(!r.ok)throw Error('Missing template');return r.text()}),
       SS.player(id), SS.loadTeamLogos(), SS.json('data/glossary.json').then(g=>{glossary=g;})
     ]);
     player=data;root.innerHTML=tpl;
@@ -163,6 +206,7 @@ async function init(){
     Stats.initExplain({glossary:()=>glossary,mode:()=>mode});
     SS.bindStars((id,on)=>{renderQuickPlayers();document.getElementById('favorite-feedback').textContent=on?'Player saved to favorites.':'Player is not in favorites.';});
     bindMetricFinder();
+    bindCategoryBrowser();
     bindSectionTabs();
     // Favorites can change on another page; refresh when returning via Back.
     window.addEventListener('pageshow',e=>{if(e.persisted&&player){SS.syncStars(player.id);renderQuickPlayers();}});
